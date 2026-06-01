@@ -328,6 +328,57 @@
       width: 100%; height: auto; display: block;
     }
 
+    /* ── GPS TRACES ── */
+    .gps-section-body { display: none; }
+    .gps-section-body.open { display: block; }
+
+    .gps-toggle-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 14px; background: var(--accent-light);
+      border-radius: 9px; border: 1.5px solid transparent;
+      cursor: pointer; transition: border-color 0.18s; user-select: none;
+    }
+    .gps-toggle-row:hover { border-color: var(--accent); }
+    .gps-toggle-row input[type="checkbox"] {
+      width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0;
+    }
+    .gps-toggle-text strong { font-size: 13px; font-weight: 700; color: var(--text); display: block; }
+    .gps-toggle-text span   { font-size: 11px; color: var(--muted); }
+
+    .gps-drop { border: 2px dashed var(--border); border-radius: 10px; padding: 28px 16px;
+      text-align: center; cursor: pointer; transition: all 0.2s; background: #fafaf9;
+      position: relative; margin-top: 14px; }
+    .gps-drop.drag-over { border-color: var(--accent); background: var(--accent-light); }
+    .gps-drop input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .gps-drop-icon { font-size: 32px; margin-bottom: 8px; }
+    .gps-drop-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .gps-drop-sub   { font-size: 12px; color: var(--muted); }
+
+    .gps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px; margin-top: 14px;
+    }
+    .gps-item {
+      border: 1.5px solid var(--border); border-radius: 10px;
+      overflow: hidden; background: #fafaf9; position: relative;
+    }
+    .gps-item-img { width: 100%; aspect-ratio: 4/3; object-fit: contain; display: block; background: #e8e8e8; }
+    .gps-item-footer { padding: 7px 9px; display: flex; align-items: center; gap: 6px; }
+    .gps-item-footer input[type="text"] {
+      flex: 1; border: 1px solid var(--border); border-radius: 6px;
+      padding: 4px 8px; font-size: 11px; font-family: inherit; color: var(--text); background: white;
+    }
+    .gps-item .remove-btn {
+      position: absolute; top: 5px; right: 5px;
+      width: 22px; height: 22px;
+      background: rgba(0,0,0,0.72); color: white;
+      border: none; border-radius: 50%; font-size: 14px; line-height: 1;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 0.15s;
+    }
+    .gps-item:hover .remove-btn { opacity: 1; }
+
     /* ── RESPONSIVE ── */
     @media (max-width: 640px) {
       .form-grid { grid-template-columns: 1fr; }
@@ -439,7 +490,37 @@
     </div>
   </div>
 
-  <!-- ══ 3. PROGRESS + GENERATE ══ -->
+  <!-- ══ 3. TRACÉS GPS ══ -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon">🗺️</div>
+      <div>
+        <div class="card-title">Tracés GPS</div>
+        <div class="card-subtitle">Pages pleine page ajoutées en fin de PDF</div>
+      </div>
+    </div>
+
+    <label class="gps-toggle-row">
+      <input type="checkbox" id="gpsEnabled" onchange="toggleGPSSection()">
+      <div class="gps-toggle-text">
+        <strong>Inclure les tracés GPS dans le PDF</strong>
+        <span>Une image par jour · chaque tracé = 1 page pleine page A4 paysage</span>
+      </div>
+    </label>
+
+    <div class="gps-section-body" id="gpsSectionBody">
+      <div class="gps-drop" id="gpsDropZone">
+        <input type="file" id="gpsInput" multiple accept="image/jpeg,image/jpg,image/png"
+               onchange="handleGPSFiles(this.files)">
+        <div class="gps-drop-icon">🗺️</div>
+        <div class="gps-drop-title">Glissez vos tracés GPS ici</div>
+        <div class="gps-drop-sub">JPG / PNG · un fichier par jour</div>
+      </div>
+      <div class="gps-grid" id="gpsGrid"></div>
+    </div>
+  </div>
+
+  <!-- ══ 4. PROGRESS + GENERATE ══ -->
   <div class="progress-section" id="progressSection">
     <div class="card" style="padding: 18px 22px;">
       <div class="progress-wrap">
@@ -462,9 +543,10 @@
 // ════════════════════════════════════════════════════════════
 const state = {
   photos: [],
+  gpsTraces: [],       // [{data, label}]
   photosPerPage: 2,
   generating: false,
-  coverPdfImage: null  // {data, width, height} — page de garde PDF pré-rendue
+  coverPdfImage: null
 };
 
 // PDF.js worker
@@ -510,6 +592,11 @@ const dropZone = document.getElementById('dropZone');
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
 dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
 dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); handleFileInput(e.dataTransfer.files); });
+
+const gpsDropZone = document.getElementById('gpsDropZone');
+gpsDropZone.addEventListener('dragover', e => { e.preventDefault(); gpsDropZone.classList.add('drag-over'); });
+gpsDropZone.addEventListener('dragleave', () => gpsDropZone.classList.remove('drag-over'));
+gpsDropZone.addEventListener('drop', e => { e.preventDefault(); gpsDropZone.classList.remove('drag-over'); handleGPSFiles(e.dataTransfer.files); });
 
 // ════════════════════════════════════════════════════════════
 // MODE
@@ -596,10 +683,62 @@ function updateStats() {
   const n = state.photos.length;
   if (!n) return;
   const g = Math.ceil(n / state.photosPerPage);
+  const gpsOn = document.getElementById('gpsEnabled').checked;
+  const gpsCount = gpsOn ? state.gpsTraces.length : 0;
+  const total = g + 1 + gpsCount;
+  const gpsStr = gpsCount > 0 ? `<span class="stat-item">GPS : <strong>${gpsCount} tracé${gpsCount > 1 ? 's' : ''}</strong></span>` : '';
   document.getElementById('statsRow').innerHTML =
     `<span class="stat-item">Pages galerie : <strong>${g}</strong></span>
-     <span class="stat-item">Total PDF : <strong>${g + 1} pages</strong></span>
+     ${gpsStr}
+     <span class="stat-item">Total PDF : <strong>${total} pages</strong></span>
      <span class="stat-item">Mode : <strong>${state.photosPerPage} photos/page</strong></span>`;
+}
+
+// ════════════════════════════════════════════════════════════
+// GPS TRACES
+// ════════════════════════════════════════════════════════════
+function toggleGPSSection() {
+  const on = document.getElementById('gpsEnabled').checked;
+  document.getElementById('gpsSectionBody').classList.toggle('open', on);
+  updateStats();
+}
+
+async function handleGPSFiles(files) {
+  const arr = Array.from(files).filter(f => f.type.startsWith('image/'));
+  for (const file of arr) {
+    const compressed = await compressImage(file, 2400, 1700, 0.90);
+    const label = `Jour ${state.gpsTraces.length + 1}`;
+    state.gpsTraces.push({ data: compressed.data, label });
+  }
+  renderGPSGrid();
+  updateStats();
+  document.getElementById('gpsInput').value = '';
+}
+
+function removeGPSTrace(idx) {
+  state.gpsTraces.splice(idx, 1);
+  // Re-numéroter les labels auto ("Jour N")
+  state.gpsTraces.forEach((t, i) => {
+    if (/^Jour \d+$/.test(t.label)) t.label = `Jour ${i + 1}`;
+  });
+  renderGPSGrid();
+  updateStats();
+}
+
+function renderGPSGrid() {
+  const grid = document.getElementById('gpsGrid');
+  if (!state.gpsTraces.length) { grid.innerHTML = ''; return; }
+  grid.innerHTML = state.gpsTraces.map((t, i) => `
+    <div class="gps-item">
+      <img src="${t.data}" class="gps-item-img" alt="${t.label}">
+      <button class="remove-btn" onclick="removeGPSTrace(${i})">×</button>
+      <div class="gps-item-footer">
+        <input type="text" value="${t.label}"
+               oninput="state.gpsTraces[${i}].label = this.value"
+               placeholder="Ex : Jour 1 — 15 mai">
+      </div>
+    </div>
+  `).join('');
 }
 
 // ════════════════════════════════════════════════════════════
@@ -680,6 +819,55 @@ function cropAndDarken(photo, outW, outH, darknessAlpha) {
 }
 
 // ════════════════════════════════════════════════════════════
+// PAGE GPS — pleine page A4 paysage
+// ════════════════════════════════════════════════════════════
+function addGPSPage(doc, trace, form) {
+  const W = PW, H = PH;
+  const HDR = 44;
+
+  // Header bande sombre
+  doc.setFillColor(...DARK);
+  doc.rect(0, 0, W, HDR, 'F');
+
+  // Bandeau couleur gauche (accent)
+  doc.setFillColor(...ACCENT);
+  doc.rect(0, 0, 5, HDR, 'F');
+
+  // Titre "TRACÉ GPS"
+  doc.setTextColor(...WHITE);
+  doc.setFontSize(12);
+  doc.setFont('helvetica', 'bold');
+  doc.text('TRACÉ GPS', PAD_X + 4, 27);
+
+  // Label du jour (centré)
+  if (trace.label) {
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(190, 190, 200);
+    doc.text(trace.label.toUpperCase(), W / 2, 27, { align: 'center' });
+  }
+
+  // Client (droite)
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(180, 180, 190);
+  doc.text(form.client.toUpperCase(), W - PAD_X, 27, { align: 'right' });
+
+  // Image pleine largeur avec petites marges
+  const M = 10; // marge
+  const imgX = M;
+  const imgY = HDR + M;
+  const imgW = W - 2 * M;
+  const imgH = H - HDR - 2 * M;
+  doc.addImage(trace.data, 'JPEG', imgX, imgY, imgW, imgH, '', 'FAST');
+
+  // Ligne accent bas de page
+  doc.setDrawColor(...ACCENT);
+  doc.setLineWidth(1.5);
+  doc.line(0, H - 1, W, H - 1);
+}
+
+// ════════════════════════════════════════════════════════════
 // PDF GENERATION — MAIN
 // ════════════════════════════════════════════════════════════
 async function generatePDF() {
@@ -722,9 +910,20 @@ async function generatePDF() {
     for (let p = 0; p < total; p++) {
       doc.addPage();
       const batch = state.photos.slice(p * ppp, (p + 1) * ppp);
-      updateProgress(8 + ((p + 1) / total) * 87, `Page ${p + 1} / ${total}…`);
+      updateProgress(8 + ((p + 1) / total) * 82, `Page ${p + 1} / ${total}…`);
       addGalleryPage(doc, batch, p + 1, total, form.client);
       if (p % 5 === 4) await tick();
+    }
+
+    // ── Pages GPS (pleine page, une par tracé) ──
+    const gpsOn = document.getElementById('gpsEnabled').checked;
+    if (gpsOn && state.gpsTraces.length > 0) {
+      for (let g = 0; g < state.gpsTraces.length; g++) {
+        doc.addPage();
+        updateProgress(90 + ((g + 1) / state.gpsTraces.length) * 7, `Tracé GPS ${g + 1} / ${state.gpsTraces.length}…`);
+        addGPSPage(doc, state.gpsTraces[g], form);
+        await tick();
+      }
     }
 
     updateProgress(98, 'Enregistrement…');
